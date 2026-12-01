@@ -36,7 +36,12 @@ export const CONFIG = {
   // Shards and pickups.
   shardScore: 10,
   shardMagnetRadius: 13,
-  shardCollectRadius: 1.35,
+  // Catch radius 2.75 (was 1.35): ~1.5x the visual contact distance
+  // (ship 0.9 + shard ~0.87), so flying through a cluster scoops shards
+  // instead of needing pixel-perfect touches. Catch disc ~4x the old one
+  // (6% of the arena cross-section vs 1.5%), still far below the magnet's
+  // 13-unit pull, which stays the clearly stronger helper.
+  shardCollectRadius: 2.75,
   powerupDropChance: 0.16,
   magnetCost: 50,
   magnetSeconds: 8,
