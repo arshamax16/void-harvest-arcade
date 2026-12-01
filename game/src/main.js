@@ -532,6 +532,27 @@ class Game {
         this.endGame();
       }
     }
+    if (s.shot === 'title') {
+      // Busy ambient belt behind the title text: real rocks, shards and
+      // a drone, placed with the same spawn functions the game uses.
+      // The title screen keeps its own drift on top (updateTitle).
+      // Everything is staged toward the EDGES and far away: the centre
+      // column (x ~ -4..4) stays clear so the title/rules text reads.
+      for (let i = 0; i < 5; i++) {
+        const rock = this.rocks.spawnWaveRock(1);
+        rock.mesh.position.z = -30 - Math.random() * 45;
+        if (Math.abs(rock.mesh.position.x) < 5) {
+          rock.mesh.position.x = rock.mesh.position.x < 0 ? -7 : 7;
+        }
+      }
+      this.rocks.spawnOne(2.1, -8, 3.5, -34, 9, 1);
+      this.pickups.dropShards(-7, 2.5, -20, 3);
+      this.pickups.dropShards(7, -3, -28, 2);
+      const drone = this.drones.spawnOne(2, 0, 0);
+      drone.mesh.position.z = -34;
+      drone.mesh.position.x = 6.5;
+      drone.mesh.position.y = 3.5;
+    }
   }
 
   loop(now) {
