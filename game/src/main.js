@@ -37,6 +37,7 @@ class Game {
     this.state = 'title';
     this.time = 0;
     this.score = 0;
+    this.shardCount = 0;
     this.best = this.loadBest();
     this.lives = CONFIG.startLives;
     this.shields = 0;
@@ -106,6 +107,7 @@ class Game {
     this.audio.ensure();
     this.audio.click();
     this.score = 0;
+    this.shardCount = 0;
     this.lives = CONFIG.startLives;
     this.shields = 0;
     this.combo = 0;
@@ -173,7 +175,8 @@ class Game {
       this.hud.setScore(this.score);
       this.lastHudScore = this.score;
     }
-    this.hud.setCombo(this.multiplier(), this.combo);
+    this.hud.setCombo(this.multiplier(), this.combo, this.combo > 0 ? this.comboTimer / CONFIG.comboWindowSeconds : 0);
+    this.hud.setShards(this.shardCount);
     this.hud.setLives(this.lives);
     this.hud.setShields(this.shields);
     this.hud.setWave(this.waves.wave, this.waves.progress());
@@ -444,6 +447,7 @@ class Game {
         const dy = sp.y - this.ship.y;
         const dz = sp.z - this.ship.group.position.z;
         if (dx * dx + dy * dy + dz * dz < CONFIG.shardCollectRadius ** 2) {
+          this.shardCount++;
           this.particles.burst(sp.x, sp.y, sp.z, 8, 5, 0xffc93c, 0.4);
           this.audio.pickup(Math.min(this.combo, 12));
           this.pickups.removeShard(shard);
@@ -495,6 +499,7 @@ class Game {
       // mid spawn-protection blink: the ship is solid from the first frame.
       this.ship.invulnerableUntil = 0;
       this.score = s.score;
+      this.shardCount = s.shards;
       this.lives = s.lives;
       this.shields = s.shields;
       this.combo = s.combo;
@@ -538,6 +543,18 @@ class Game {
     else if (this.state === 'title') this.updateTitle(dt);
     this.particles.update(dt);
     this.world.update(dt, this.ship.x, this.ship.y, this.worldSpeed, this.time);
+    // Gate rings: flying through one pays a fixed +50, no multiplier,
+    // no combo change. The world queues the crossings; we drain them here.
+    for (const g of this.world.gateEvents) {
+      const d = Math.hypot(this.ship.x - g.x, this.ship.y - g.y);
+      if (this.state === 'playing' && this.ship.alive && d < CONFIG.gateRadius) {
+        this.score += CONFIG.gateBonus;
+        this.floatText(`+${CONFIG.gateBonus} GATE`, this.ship.x, this.ship.y + 1.5);
+        this.audio.graze();
+        this.syncHud(true);
+      }
+    }
+    this.world.gateEvents.length = 0;
     this.world.render();
     this.updateCrosshair();
     this.input.endFrame();

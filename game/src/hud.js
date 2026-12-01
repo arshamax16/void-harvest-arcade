@@ -6,6 +6,8 @@ export class Hud {
   constructor() {
     this.scoreEl = document.getElementById('score');
     this.comboEl = document.getElementById('combo');
+    this.comboBarEl = document.getElementById('combo-bar');
+    this.shardsEl = document.getElementById('shards');
     this.livesEl = document.getElementById('lives');
     this.shieldsEl = document.getElementById('shields');
     this.waveEl = document.getElementById('wave');
@@ -27,14 +29,20 @@ export class Hud {
     this.scoreEl.textContent = String(score).padStart(6, '0');
   }
 
-  setCombo(mult, combo) {
+  setCombo(mult, combo, frac) {
     if (combo >= 2) {
       this.comboEl.textContent = `COMBO ×${mult.toFixed(1)} — ${combo} CHAIN`;
       this.comboEl.classList.add('hot');
+      this.comboBarEl.style.width = `${Math.round((frac || 0) * 100)}%`;
     } else {
       this.comboEl.textContent = '';
       this.comboEl.classList.remove('hot');
+      this.comboBarEl.style.width = '0%';
     }
+  }
+
+  setShards(n) {
+    this.shardsEl.textContent = String(n);
   }
 
   setLives(lives) {

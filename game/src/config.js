@@ -50,6 +50,9 @@ export const CONFIG = {
   // Graze: an asteroid that slips past close to the ship pays a bonus.
   grazeRadius: 3.1,
   grazeScore: 15,
+  // Gate rings: flying through one pays a fixed bonus, no multiplier.
+  gateBonus: 50,
+  gateRadius: 6.0,
   // Lives and waves.
   startLives: 3,
   killsPerWave: 12,

@@ -51,13 +51,17 @@
   }
   #combo { font-size: 13px; font-weight: 700; letter-spacing: 2px; color: var(--gold); min-height: 18px; margin-top: 3px; }
   #combo.hot { animation: pulse 0.5s infinite alternate; }
+  #combo-bar-wrap { height: 4px; background: rgba(255,255,255,0.12); border-radius: 2px; margin-top: 4px; overflow: hidden; }
+  #combo-bar { height: 100%; width: 0%; background: var(--gold); border-radius: 2px; }
+  #shards-line { font-size: 12px; font-weight: 700; letter-spacing: 2px; color: var(--gold); margin-top: 2px; min-height: 16px; }
+  #shards { font-variant-numeric: tabular-nums; }
   @keyframes pulse { from { opacity: 0.75; } to { opacity: 1; } }
   #wave-box { text-align: right; min-width: 150px; }
   #wave { font-size: 22px; font-weight: 800; letter-spacing: 2px; color: var(--magenta); text-shadow: 0 0 10px rgba(255, 77, 141, 0.7); }
   #wave-bar-wrap { height: 6px; background: rgba(255,255,255,0.12); border-radius: 3px; margin-top: 6px; overflow: hidden; }
   #wave-bar { height: 100%; width: 0%; background: var(--magenta); border-radius: 3px; transition: width 0.2s; }
   #status {
-    position: absolute; top: 96px; left: 50%; transform: translateX(-50%);
+    position: absolute; top: 132px; left: 50%; transform: translateX(-50%);
     font-size: 14px; font-weight: 700; letter-spacing: 2px; color: var(--cyan);
     text-shadow: 0 0 10px rgba(0,229,255,0.8); white-space: nowrap;
   }
@@ -142,6 +146,8 @@
       <div class="hud-label">SCORE</div>
       <div id="score">000000</div>
       <div id="combo"></div>
+      <div id="combo-bar-wrap"><div id="combo-bar"></div></div>
+      <div id="shards-line">◆ SHARDS <span id="shards">0</span></div>
     </div>
     <div class="hud-box" id="wave-box">
       <div class="hud-label">ROUND</div>
@@ -163,6 +169,7 @@
     <span class="key">W A S D</span> / <span class="key">← ↑ ↓ →</span> fly &nbsp;·&nbsp; <span class="key">MOUSE</span> aim &nbsp;·&nbsp; <span class="key">CLICK</span> / <span class="key">SPACE</span> fire<br>
     Blast rocks, scoop the <b>gold shards</b> they drop. Chain pickups to raise your <b>combo</b>.<br>
     Slip past a rock up close for a <b>GRAZE</b> bonus. Power cells are a gamble:<br>
+    Fly through the <b style="color:#00e5ff">gate rings</b> for <b>+50</b>.<br>
     <b style="color:#00e5ff">MAGNET</b> costs 50 score · <b style="color:#ff8c1a">OVERDRIVE</b> doubles score, shield down · <b style="color:#39ff88">SHIELD</b> banks a free hit.<br>
     <span class="key">P</span> pause &nbsp;·&nbsp; <span class="key">M</span> mute &nbsp;·&nbsp; <span class="key">R</span> restart after game over
   </div>

@@ -27,7 +27,7 @@ export class AsteroidField {
       flatShading: true,
       roughness: 0.95,
       metalness: 0.05,
-      emissive: wave >= 4 ? 0x30110a : 0x000000,
+      emissive: 0x2a0f05,
       emissiveIntensity: 1,
     });
     const geo = scale > 1.5 ? this.rockGeoDetail : this.rockGeo;
@@ -43,6 +43,7 @@ export class AsteroidField {
     this.scene.add(mesh);
     const rock = {
       mesh,
+      wire,
       scale,
       speed,
       vx: (Math.random() - 0.5) * 2.4,
@@ -68,6 +69,7 @@ export class AsteroidField {
 
   // dt seconds; wave: current wave; returns nothing — spawning only.
   update(dt, wave) {
+    this.elapsed = (this.elapsed || 0) + dt;
     const interval = Math.max(
       CONFIG.asteroidMinInterval,
       CONFIG.asteroidBaseInterval - (wave - 1) * 0.07,
@@ -85,6 +87,12 @@ export class AsteroidField {
       r.mesh.rotation.x += r.tumble.x * dt;
       r.mesh.rotation.y += r.tumble.y * dt;
       r.mesh.rotation.z += r.tumble.z * dt;
+      // Depth cue: a rock close to the ship plane glows hotter, so danger
+      // reads before the rock is on top of you.
+      const danger = THREE.MathUtils.clamp((r.mesh.position.z + 28) / 22, 0, 1);
+      const pulse = 0.85 + 0.15 * Math.sin(this.elapsed * 8);
+      r.wire.material.opacity = 0.22 + danger * 0.5 * pulse;
+      r.mesh.material.emissiveIntensity = 1 + danger * 1.2;
     }
   }
 

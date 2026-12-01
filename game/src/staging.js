@@ -18,6 +18,7 @@ export function readStaging() {
     lives: Math.max(1, Math.min(3, Math.floor(num('lives', 3)))),
     combo: Math.max(0, Math.floor(num('combo', 0))),
     shields: Math.max(0, Math.min(3, Math.floor(num('shields', 0)))),
+    shards: Math.max(0, Math.floor(num('shards', 0))),
     overdrive: params.get('overdrive') === '1',
     magnet: params.get('magnet') === '1',
   };

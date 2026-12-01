@@ -16,8 +16,8 @@ export class PickupField {
     this.scene = scene;
     this.shards = [];
     this.cells = [];
-    this.shardGeo = new THREE.OctahedronGeometry(0.42, 0);
-    this.shardMat = new THREE.MeshStandardMaterial({ color: 0xffc93c, emissive: 0xff9d00, emissiveIntensity: 1.4, metalness: 0.6, roughness: 0.25 });
+    this.shardGeo = new THREE.OctahedronGeometry(0.6, 0);
+    this.shardMat = new THREE.MeshStandardMaterial({ color: 0xffc93c, emissive: 0xff9d00, emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.25 });
     this.cellGeo = new THREE.IcosahedronGeometry(0.85, 0);
   }
 
@@ -32,15 +32,17 @@ export class PickupField {
     for (let i = 0; i < count; i++) {
       const mesh = new THREE.Mesh(this.shardGeo, this.shardMat);
       mesh.position.set(x + (Math.random() - 0.5) * 1.6, y + (Math.random() - 0.5) * 1.6, z + (Math.random() - 0.5) * 1);
+      mesh.scale.set(0.9, 1.45, 0.9);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({
         map: makeGlowTexture('rgba(255,201,60,0.8)', 'rgba(255,157,0,0.15)'),
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       }));
-      glow.scale.set(2.2, 2.2, 1);
+      glow.scale.set(3.4, 3.4, 1);
       mesh.add(glow);
       this.scene.add(mesh);
       this.shards.push({
         mesh,
+        glow,
         speed: 5 + Math.random() * 3,
         vx: (Math.random() - 0.5) * 2,
         vy: (Math.random() - 0.5) * 2,
@@ -71,6 +73,8 @@ export class PickupField {
     for (let i = this.shards.length - 1; i >= 0; i--) {
       const s = this.shards[i];
       s.age += dt;
+      const pulse = 1 + Math.sin(s.age * 6) * 0.18;
+      s.glow.scale.set(3.4 * pulse, 3.4 * pulse, 1);
       s.mesh.rotation.y += s.spin * dt;
       s.mesh.rotation.x += s.spin * 0.7 * dt;
       if (magnetOn) {

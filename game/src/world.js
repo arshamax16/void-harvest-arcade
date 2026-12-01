@@ -75,6 +75,7 @@ export class World {
     this.buildNebulae();
     this.buildFloor();
     this.buildRings();
+    this.gateEvents = [];
     this.cameraShake = 0;
 
     window.addEventListener('resize', () => this.resize());
@@ -154,6 +155,8 @@ export class World {
       const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x00e5ff : 0xff4d8d, transparent: true, opacity: 0.3 });
       const ring = new THREE.Mesh(geo, mat);
       ring.position.set(0, 0.5, -26 - i * 14);
+      ring.userData.armed = true;
+      ring.userData.passed = false;
       this.scene.add(ring);
       this.rings.push(ring);
     }
@@ -179,9 +182,21 @@ export class World {
     this.stars.position.z += speed * dt * 0.35;
     if (this.stars.position.z > 30) this.stars.position.z -= 40;
     for (const ring of this.rings) {
+      const prevZ = ring.position.z;
       ring.position.z += speed * dt;
       ring.rotation.z += dt * 0.25;
-      if (ring.position.z > 12) ring.position.z -= 112;
+      if (prevZ < 0 && ring.position.z >= 0 && ring.userData.armed) {
+        ring.userData.armed = false;
+        ring.userData.passed = true;
+      }
+      if (ring.position.z > 12) {
+        ring.position.z -= 112;
+        ring.userData.armed = true;
+      }
+      if (ring.userData.passed) {
+        this.gateEvents.push({ x: 0, y: 0.5 });
+        ring.userData.passed = false;
+      }
     }
     const floorTex = this.floor.material.map;
     floorTex.offset.y -= (speed * dt) / 10;
