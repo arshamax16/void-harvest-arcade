@@ -1,97 +1,80 @@
-// VOID HARVEST — drones: red hunter-killers that appear from wave 2 and
-// steer toward the ship. They are worth double a rock, and they are the
-// reason standing still is never safe.
-import { CONFIG } from './config.js';
-import { makeGlowTexture } from './world.js';
+// Hunter drones: red ember octahedra that chase the ship and spit slow
+// burning orbs. They drop a shower of shards when destroyed, so hunting
+// them is worth the risk.
+import { CFG } from './config.js';
 
-export class DroneSquad {
+export class DroneSwarm {
   constructor(scene) {
     this.scene = scene;
     this.drones = [];
-    this.spawnTimer = 6;
+    this.orbs = [];
+    this.geo = new THREE.OctahedronGeometry(0.85);
+    this.mat = new THREE.MeshStandardMaterial({ color: 0x8a1a08, emissive: 0xff3c10, emissiveIntensity: 0.9, roughness: 0.4, metalness: 0.5 });
+    this.eyeMat = new THREE.MeshBasicMaterial({ color: 0xffd75e });
+    this.orbGeo = new THREE.SphereGeometry(0.32, 10, 8);
+    this.orbMat = new THREE.MeshBasicMaterial({ color: 0xff5c1f });
   }
 
   clear() {
     for (const d of this.drones) this.scene.remove(d.mesh);
-    this.drones.length = 0;
-    this.spawnTimer = 6;
+    for (const o of this.orbs) this.scene.remove(o.mesh);
+    this.drones = [];
+    this.orbs = [];
   }
 
-  spawnOne(wave, shipX, shipY) {
-    const group = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x7a1020, emissive: 0xff2244, emissiveIntensity: 0.9, metalness: 0.7, roughness: 0.3, flatShading: true });
-    const body = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 0), bodyMat);
-    body.scale.set(1, 0.55, 1.5);
-    group.add(body);
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff3344 });
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), eyeMat);
-    eye.position.set(0, 0, -0.95);
-    group.add(eye);
-    const glowTex = makeGlowTexture('rgba(255,51,68,0.85)', 'rgba(255,51,68,0.15)');
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    glow.scale.set(3.2, 3.2, 1);
-    group.add(glow);
-    const x = (Math.random() - 0.5) * 2 * CONFIG.arenaHalfWidth;
-    const y = (Math.random() - 0.5) * 2 * CONFIG.arenaHalfHeight;
-    group.position.set(x, y, CONFIG.spawnZ);
-    this.scene.add(group);
-    const drone = {
-      mesh: group,
-      speed: CONFIG.droneSpeed + wave * 0.45,
-      vx: 0,
-      vy: 0,
-      wobble: Math.random() * Math.PI * 2,
-      radius: 1.0,
-    };
-    this.drones.push(drone);
-    return drone;
+  spawn(x, y) {
+    const mesh = new THREE.Mesh(this.geo, this.mat);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), this.eyeMat);
+    eye.position.set(0.6, 0, 0);
+    mesh.add(eye);
+    mesh.position.set(x, y, 0.5);
+    this.scene.add(mesh);
+    this.drones.push({ mesh, x, y, vx: 0, vy: 0, fireTimer: 1.5 + Math.random(), wobble: Math.random() * 6 });
+    return this.drones[this.drones.length - 1];
   }
 
-  update(dt, wave, shipX, shipY, time) {
-    if (wave >= 2) {
-      this.spawnTimer -= dt;
-      const interval = Math.max(4, 11 - wave);
-      if (this.spawnTimer <= 0) {
-        this.spawnOne(wave, shipX, shipY);
-        this.spawnTimer = interval * (0.7 + Math.random() * 0.6);
-      }
-    }
+  update(dt, shipX, shipY, shipAlive) {
     for (const d of this.drones) {
       d.wobble += dt * 3;
-      d.mesh.position.z += d.speed * dt;
-      const dx = shipX - d.mesh.position.x;
-      const dy = shipY - d.mesh.position.y;
+      const dx = shipX - d.x, dy = shipY - d.y;
       const dist = Math.hypot(dx, dy) || 1;
-      const steer = CONFIG.droneSteer * dt;
-      d.vx += (dx / dist) * steer;
-      d.vy += (dy / dist) * steer;
-      const vLen = Math.hypot(d.vx, d.vy) || 1;
-      const maxV = 7 + wave * 0.5;
-      if (vLen > maxV) {
-        d.vx = (d.vx / vLen) * maxV;
-        d.vy = (d.vy / vLen) * maxV;
-      }
-      d.mesh.position.x += d.vx * dt + Math.sin(d.wobble) * 1.4 * dt;
-      d.mesh.position.y += d.vy * dt + Math.cos(d.wobble * 1.3) * 1.1 * dt;
-      d.mesh.rotation.y += dt * 2.2;
-    }
-  }
-
-  removeDrone(drone) {
-    this.scene.remove(drone.mesh);
-    const i = this.drones.indexOf(drone);
-    if (i >= 0) this.drones.splice(i, 1);
-  }
-
-  sweepPassed() {
-    const left = [];
-    for (let i = this.drones.length - 1; i >= 0; i--) {
-      const d = this.drones[i];
-      if (d.mesh.position.z > CONFIG.despawnZ) {
-        left.push(d);
-        this.removeDrone(d);
+      const chase = shipAlive ? 1 : 0;
+      const steer = CFG.drone.speed * chase;
+      d.vx += ((dx / dist) * steer - d.vx) * Math.min(1, dt * 2.5);
+      d.vy += ((dy / dist) * steer - d.vy) * Math.min(1, dt * 2.5);
+      // Wobble so their path is readable, not a straight line.
+      d.x += (d.vx + Math.cos(d.wobble) * 1.2) * dt;
+      d.y += (d.vy + Math.sin(d.wobble) * 1.2) * dt;
+      d.mesh.position.x = d.x;
+      d.mesh.position.y = d.y;
+      d.mesh.rotation.y += dt * 2;
+      d.mesh.rotation.x += dt * 1.3;
+      d.fireTimer -= dt;
+      if (d.fireTimer <= 0 && shipAlive && dist < 22) {
+        d.fireTimer = CFG.drone.fireEvery;
+        const om = new THREE.Mesh(this.orbGeo, this.orbMat);
+        om.position.set(d.x, d.y, 0.5);
+        this.scene.add(om);
+        this.orbs.push({
+          mesh: om, x: d.x, y: d.y,
+          vx: (dx / dist) * CFG.drone.orbSpeed, vy: (dy / dist) * CFG.drone.orbSpeed,
+          life: 4,
+        });
       }
     }
-    return left;
+    for (const o of this.orbs) {
+      o.life -= dt;
+      o.x += o.vx * dt;
+      o.y += o.vy * dt;
+      o.mesh.position.x = o.x;
+      o.mesh.position.y = o.y;
+      if (o.life <= 0) this.scene.remove(o.mesh);
+    }
+    this.orbs = this.orbs.filter((o) => o.life > 0);
+  }
+
+  removeDrone(d) {
+    this.scene.remove(d.mesh);
+    this.drones = this.drones.filter((x) => x !== d);
   }
 }

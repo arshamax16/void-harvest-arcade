@@ -1,124 +1,143 @@
-// VOID HARVEST — shards and power cells: what rocks leave behind. Shards
-// are the score; power cells are the choices. A magnet cell costs score to
-// take, an overdrive core doubles score but drops the shield, a shield cell
-// banks a free hit. Fly through one to take it, or shoot it to destroy it.
-import { CONFIG } from './config.js';
-import { makeGlowTexture } from './world.js';
+// Gold shards and power cells. Shards burst out of fractured rocks, drift
+// and twinkle, and fly to the ship when close (or when the magnet cell is
+// on). Cells are the gamble: Magnet pulls shards in, Overdrive doubles
+// score but drops your shield, Shield banks a free hit.
+import { CFG } from './config.js';
 
-export const CELL_KIND = {
-  magnet: { color: 0x00e5ff, label: 'MAGNET −50', ring: 0x00e5ff },
-  overdrive: { color: 0xff8c1a, label: 'OVERDRIVE ×2', ring: 0xff8c1a },
-  shield: { color: 0x39ff88, label: '+1 SHIELD', ring: 0x39ff88 },
-};
+function makeGlowTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,230,140,1)');
+  grad.addColorStop(0.4, 'rgba(255,170,40,0.55)');
+  grad.addColorStop(1, 'rgba(255,140,10,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
 
-export class PickupField {
+export class ShardField {
   constructor(scene) {
     this.scene = scene;
     this.shards = [];
     this.cells = [];
-    this.shardGeo = new THREE.OctahedronGeometry(0.6, 0);
-    this.shardMat = new THREE.MeshStandardMaterial({ color: 0xffc93c, emissive: 0xff9d00, emissiveIntensity: 2.2, metalness: 0.6, roughness: 0.25 });
-    this.cellGeo = new THREE.IcosahedronGeometry(0.85, 0);
+    this.glowTex = makeGlowTexture();
+    this.geo = new THREE.TetrahedronGeometry(0.42);
+    this.mat = new THREE.MeshBasicMaterial({ color: 0xffc233 });
+    this.cellGeos = {
+      magnet: new THREE.OctahedronGeometry(0.8),
+      overdrive: new THREE.OctahedronGeometry(0.8),
+      shield: new THREE.OctahedronGeometry(0.8),
+    };
+    this.cellMats = {
+      magnet: new THREE.MeshBasicMaterial({ color: 0x7fe7ff }),
+      overdrive: new THREE.MeshBasicMaterial({ color: 0xff5c1f }),
+      shield: new THREE.MeshBasicMaterial({ color: 0x9dff7f }),
+    };
   }
 
   clear() {
-    for (const s of this.shards) this.scene.remove(s.mesh);
+    for (const s of this.shards) this._removeShardVisual(s);
     for (const c of this.cells) this.scene.remove(c.mesh);
-    this.shards.length = 0;
-    this.cells.length = 0;
+    this.shards = [];
+    this.cells = [];
   }
 
-  dropShards(x, y, z, count) {
+  burst(x, y, count, speedMul) {
     for (let i = 0; i < count; i++) {
-      const mesh = new THREE.Mesh(this.shardGeo, this.shardMat);
-      mesh.position.set(x + (Math.random() - 0.5) * 1.6, y + (Math.random() - 0.5) * 1.6, z + (Math.random() - 0.5) * 1);
-      mesh.scale.set(0.9, 1.45, 0.9);
-      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: makeGlowTexture('rgba(255,201,60,0.8)', 'rgba(255,157,0,0.15)'),
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      }));
-      glow.scale.set(3.4, 3.4, 1);
-      mesh.add(glow);
-      this.scene.add(mesh);
-      this.shards.push({
-        mesh,
-        glow,
-        speed: 5 + Math.random() * 3,
-        vx: (Math.random() - 0.5) * 2,
-        vy: (Math.random() - 0.5) * 2,
-        spin: (Math.random() - 0.5) * 4,
-        age: 0,
-      });
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (1 + Math.random() * 3.5) * (speedMul || 1);
+      this.spawn(x, y, Math.cos(ang) * spd, Math.sin(ang) * spd);
     }
   }
 
-  dropCell(x, y, z, kind) {
-    const def = CELL_KIND[kind];
-    const mat = new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 1.1, metalness: 0.5, roughness: 0.3 });
-    const mesh = new THREE.Mesh(this.cellGeo, mat);
-    mesh.position.set(x, y, z);
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(1.35, 0.07, 8, 40),
-      new THREE.MeshBasicMaterial({ color: def.ring, transparent: true, opacity: 0.85 }),
-    );
-    mesh.add(ring);
+  spawn(x, y, vx, vy) {
+    const mesh = new THREE.Mesh(this.geo, this.mat);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: this.glowTex, transparent: true, opacity: 0.85,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    glow.scale.set(1.8, 1.8, 1);
+    mesh.add(glow);
+    mesh.position.set(x, y, 0.5);
+    mesh.rotation.set(Math.random() * 3, Math.random() * 3, 0);
     this.scene.add(mesh);
-    this.cells.push({ mesh, ring, kind, speed: 5, vx: 0, vy: 0, age: 0 });
-    return this.cells[this.cells.length - 1];
+    const shard = {
+      mesh, glow, x, y, vx, vy,
+      spin: (Math.random() - 0.5) * 6,
+      life: CFG.shard.life,
+      twinkle: Math.random() * Math.PI * 2,
+    };
+    this.shards.push(shard);
+    return shard;
   }
 
-  // Magnet pulls shards toward the ship; everything drifts toward the
-  // camera. Returns shards/cells that flew past, for cleanup.
+  dropCell(x, y) {
+    const kinds = ['magnet', 'overdrive', 'shield'];
+    const kind = kinds[Math.floor(Math.random() * kinds.length)];
+    const mesh = new THREE.Mesh(this.cellGeos[kind], this.cellMats[kind]);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: this.glowTex, transparent: true, opacity: 0.9, color: 0xffffff,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    glow.scale.set(3.2, 3.2, 1);
+    mesh.add(glow);
+    mesh.position.set(x, y, 0.5);
+    this.scene.add(mesh);
+    const cell = { mesh, kind, x, y, vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5) * 2, life: 12, spin: 1.5 };
+    this.cells.push(cell);
+    return cell;
+  }
+
+  _removeShardVisual(s) {
+    this.scene.remove(s.mesh);
+    s.glow.material.dispose();
+  }
+
   update(dt, shipX, shipY, magnetOn) {
-    for (let i = this.shards.length - 1; i >= 0; i--) {
-      const s = this.shards[i];
-      s.age += dt;
-      const pulse = 1 + Math.sin(s.age * 6) * 0.18;
-      s.glow.scale.set(3.4 * pulse, 3.4 * pulse, 1);
-      s.mesh.rotation.y += s.spin * dt;
-      s.mesh.rotation.x += s.spin * 0.7 * dt;
-      if (magnetOn) {
-        const dx = shipX - s.mesh.position.x;
-        const dy = shipY - s.mesh.position.y;
-        const dz = 0 - s.mesh.position.z;
-        const dist = Math.hypot(dx, dy, dz) || 1;
-        if (dist < CONFIG.shardMagnetRadius) {
-          const pull = 26 * (1 - dist / (CONFIG.shardMagnetRadius + 4));
-          s.mesh.position.x += (dx / dist) * pull * dt;
-          s.mesh.position.y += (dy / dist) * pull * dt;
-          s.mesh.position.z += (dz / dist) * pull * dt;
-        }
+    // Shards: drift, twinkle, magnet-pull, collect.
+    const collected = [];
+    for (const s of this.shards) {
+      s.life -= dt;
+      const dx = shipX - s.x, dy = shipY - s.y;
+      const d = Math.hypot(dx, dy);
+      const pullR = magnetOn ? CFG.shard.magnetRadius : CFG.shard.collectRadius;
+      if (d < pullR) {
+        const pull = magnetOn ? CFG.shard.magnetPull : 10;
+        s.vx += (dx / (d || 1)) * pull * dt * 4;
+        s.vy += (dy / (d || 1)) * pull * dt * 4;
       }
-      s.mesh.position.z += s.speed * dt;
-      s.mesh.position.x += s.vx * dt;
-      s.mesh.position.y += s.vy * dt;
-      if (s.mesh.position.z > CONFIG.despawnZ + 2 || s.age > 14) {
-        this.scene.remove(s.mesh);
-        this.shards.splice(i, 1);
-      }
-    }
-    for (let i = this.cells.length - 1; i >= 0; i--) {
-      const c = this.cells[i];
-      c.age += dt;
-      c.mesh.rotation.y += dt * 1.8;
-      c.ring.rotation.x += dt * 2.4;
-      c.mesh.position.z += c.speed * dt;
-      if (c.mesh.position.z > CONFIG.despawnZ + 2 || c.age > 14) {
-        this.scene.remove(c.mesh);
-        this.cells.splice(i, 1);
+      s.vx *= Math.pow(0.6, dt);
+      s.vy *= Math.pow(0.6, dt);
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.mesh.position.x = s.x;
+      s.mesh.position.y = s.y;
+      s.mesh.rotation.x += s.spin * dt;
+      s.mesh.rotation.y += s.spin * 0.7 * dt;
+      s.twinkle += dt * 5;
+      s.glow.material.opacity = 0.55 + Math.sin(s.twinkle) * 0.35;
+      if (d < CFG.shard.collectRadius * 0.9 || s.life <= 0) {
+        if (d < CFG.shard.collectRadius * 0.9) collected.push(s);
+        this._removeShardVisual(s);
       }
     }
-  }
-
-  removeShard(shard) {
-    this.scene.remove(shard.mesh);
-    const i = this.shards.indexOf(shard);
-    if (i >= 0) this.shards.splice(i, 1);
-  }
-
-  removeCell(cell) {
-    this.scene.remove(cell.mesh);
-    const i = this.cells.indexOf(cell);
-    if (i >= 0) this.cells.splice(i, 1);
+    if (collected.length) this.shards = this.shards.filter((s) => !collected.includes(s));
+    // Cells drift slowly and spin.
+    for (const c of this.cells) {
+      c.life -= dt;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.mesh.position.x = c.x;
+      c.mesh.position.y = c.y;
+      c.mesh.rotation.y += c.spin * dt;
+      c.mesh.rotation.x += c.spin * 0.6 * dt;
+      const blink = c.life < 3 ? (Math.floor(c.life * 6) % 2 === 0 ? 1 : 0.2) : 1;
+      c.mesh.visible = blink === 1;
+      if (c.life <= 0) this.scene.remove(c.mesh);
+    }
+    this.cells = this.cells.filter((c) => c.life > 0);
+    return collected;
   }
 }

@@ -4,196 +4,102 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>VOID HARVEST — 3D Arcade</title>
+<title>VOID HARVEST — Gold Rush</title>
 <style>
-  :root {
-    --cyan: #00e5ff;
-    --magenta: #ff4d8d;
-    --gold: #ffc93c;
-    --green: #39ff88;
-    --ink: #04010a;
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #140b02; }
+  body { font-family: "Trebuchet MS", Verdana, Geneva, sans-serif; color: #ffe9b0; }
+  #game-canvas { position: fixed; inset: 0; display: block; }
+  #warmth {
+    position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse 90% 70% at 50% 42%, rgba(255, 170, 40, 0.10) 0%, rgba(255, 120, 10, 0.05) 45%, rgba(0, 0, 0, 0.42) 100%);
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--ink); }
-  body {
-    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-    color: #eaf6ff;
-    -webkit-user-select: none; user-select: none;
+  #hud {
+    position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between;
+    align-items: flex-start; padding: 12px 18px 0 18px; pointer-events: none; z-index: 5;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
   }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
-
-  /* ---- HUD: score top centre, lives top left, wave top right ---- */
-  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
-  .hidden { display: none !important; }
-  #topbar {
-    position: absolute; top: 0; left: 0; right: 0;
-    display: flex; justify-content: space-between; align-items: flex-start;
-    padding: 14px 20px 0;
+  #hud .corner { width: 240px; }
+  #lives { font-size: 22px; letter-spacing: 4px; color: #ffd75e; line-height: 1.1; }
+  #lives .lbl, #wave-box .lbl { font-size: 11px; letter-spacing: 3px; color: #ffb347; display: block; margin-bottom: 2px; }
+  #shields { font-size: 15px; color: #7fe7ff; letter-spacing: 2px; margin-top: 4px; }
+  #score-box { text-align: center; flex: 1; }
+  #score-box .lbl { font-size: 11px; letter-spacing: 5px; color: #ffb347; }
+  #score { font-size: 42px; font-weight: bold; color: #ffe9b0; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  #combo-row { margin-top: 2px; font-size: 15px; font-weight: bold; color: #ffcf4d; min-height: 20px; }
+  #combo-bar { width: 220px; height: 6px; margin: 2px auto 0 auto; background: rgba(255, 190, 60, 0.18); border: 1px solid rgba(255, 190, 60, 0.45); border-radius: 3px; overflow: hidden; }
+  #combo-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #ff9a1f, #ffe066); }
+  #wave-box { text-align: right; }
+  #wave { font-size: 26px; font-weight: bold; color: #ffe9b0; }
+  #chain { font-size: 15px; font-weight: bold; color: #ff9a1f; margin-top: 4px; min-height: 20px; }
+  #cells { font-size: 13px; margin-top: 4px; color: #ffd75e; min-height: 18px; }
+  #banner {
+    position: fixed; top: 34%; left: 0; right: 0; text-align: center; pointer-events: none; z-index: 6;
+    font-size: 44px; font-weight: bold; letter-spacing: 6px; color: #ffd75e;
+    text-shadow: 0 0 24px rgba(255, 160, 20, 0.9), 0 3px 8px rgba(0, 0, 0, 0.9);
+    opacity: 0; transition: opacity 0.25s ease;
   }
-  .hud-box {
-    background: rgba(4, 1, 16, 0.55);
-    border: 1px solid rgba(0, 229, 255, 0.35);
-    border-radius: 8px;
-    padding: 8px 14px;
+  #banner .sub { display: block; font-size: 18px; letter-spacing: 3px; color: #ffe9b0; margin-top: 6px; }
+  #hint {
+    position: fixed; left: 14px; bottom: 10px; font-size: 12px; letter-spacing: 1px; color: rgba(255, 220, 150, 0.75);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); z-index: 5; pointer-events: none;
+  }
+  #overlay {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    z-index: 10; pointer-events: none;
+  }
+  #overlay .panel {
+    text-align: center; pointer-events: auto; background: rgba(20, 10, 0, 0.62);
+    border: 1px solid rgba(255, 180, 50, 0.5); border-radius: 14px; padding: 30px 46px;
+    box-shadow: 0 0 60px rgba(255, 150, 20, 0.25), inset 0 0 40px rgba(255, 150, 20, 0.08);
     backdrop-filter: blur(2px);
   }
-  .hud-label { font-size: 11px; letter-spacing: 3px; color: #8fd8e8; font-weight: 600; }
-  #lives { font-size: 22px; line-height: 1.1; margin-top: 2px; }
-  .ship-icon { color: var(--cyan); text-shadow: 0 0 8px var(--cyan); margin-right: 4px; }
-  .ship-icon.lost { color: #334155; text-shadow: none; }
-  #shields { font-size: 15px; margin-top: 2px; min-height: 18px; }
-  .shield-pip { color: var(--green); text-shadow: 0 0 8px var(--green); margin-right: 3px; }
-  #score-box { text-align: center; border-color: rgba(255, 201, 60, 0.45); min-width: 240px; }
-  #score {
-    font-size: 34px; font-weight: 800; letter-spacing: 4px; line-height: 1;
-    color: #fff; text-shadow: 0 0 14px rgba(0, 229, 255, 0.8);
-    font-variant-numeric: tabular-nums;
+  #overlay h1 {
+    margin: 0; font-size: 58px; letter-spacing: 10px; color: #ffcf4d;
+    text-shadow: 0 0 30px rgba(255, 160, 20, 0.8), 0 4px 10px rgba(0, 0, 0, 0.9);
   }
-  #combo { font-size: 13px; font-weight: 700; letter-spacing: 2px; color: var(--gold); min-height: 18px; margin-top: 3px; }
-  #combo.hot { animation: pulse 0.5s infinite alternate; }
-  #combo-bar-wrap { height: 4px; background: rgba(255,255,255,0.12); border-radius: 2px; margin-top: 4px; overflow: hidden; }
-  #combo-bar { height: 100%; width: 0%; background: var(--gold); border-radius: 2px; }
-  #shards-line { font-size: 12px; font-weight: 700; letter-spacing: 2px; color: var(--gold); margin-top: 2px; min-height: 16px; }
-  #shards { font-variant-numeric: tabular-nums; }
-  @keyframes pulse { from { opacity: 0.75; } to { opacity: 1; } }
-  #wave-box { text-align: right; min-width: 150px; }
-  #wave { font-size: 22px; font-weight: 800; letter-spacing: 2px; color: var(--magenta); text-shadow: 0 0 10px rgba(255, 77, 141, 0.7); }
-  #wave-bar-wrap { height: 6px; background: rgba(255,255,255,0.12); border-radius: 3px; margin-top: 6px; overflow: hidden; }
-  #wave-bar { height: 100%; width: 0%; background: var(--magenta); border-radius: 3px; transition: width 0.2s; }
-  #status {
-    position: absolute; top: 132px; left: 50%; transform: translateX(-50%);
-    font-size: 14px; font-weight: 700; letter-spacing: 2px; color: var(--cyan);
-    text-shadow: 0 0 10px rgba(0,229,255,0.8); white-space: nowrap;
+  #overlay h2 { margin: 6px 0 0 0; font-size: 20px; letter-spacing: 6px; color: #ff9a1f; font-weight: normal; }
+  #overlay .tag { margin: 14px 0 0 0; font-size: 15px; line-height: 1.6; color: #ffe9b0; }
+  #overlay .big { font-size: 30px; font-weight: bold; color: #ffe9b0; margin: 10px 0 0 0; }
+  #overlay .cta { margin-top: 18px; font-size: 17px; font-weight: bold; letter-spacing: 2px; color: #ffd75e; animation: pulse 1.1s ease-in-out infinite; }
+  #overlay .keys { margin-top: 14px; font-size: 13px; color: rgba(255, 220, 150, 0.85); line-height: 1.7; }
+  #overlay .dead { font-size: 15px; color: #ff8a5c; letter-spacing: 2px; margin-top: 8px; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+  #popups { position: fixed; inset: 0; pointer-events: none; z-index: 7; overflow: hidden; }
+  .pop {
+    position: absolute; font-weight: bold; font-size: 17px; color: #ffe066;
+    text-shadow: 0 0 8px rgba(255, 160, 20, 0.9), 0 2px 4px rgba(0, 0, 0, 0.9);
+    transform: translate(-50%, -50%); white-space: nowrap;
   }
-  #status.overdrive { color: #ff8c1a; text-shadow: 0 0 10px rgba(255,140,26,0.9); }
-  #toast {
-    position: absolute; top: 34%; left: 50%; transform: translate(-50%, -50%) scale(0.9);
-    font-size: 26px; font-weight: 800; letter-spacing: 3px; color: #fff;
-    text-shadow: 0 0 18px rgba(0,229,255,0.9); opacity: 0; transition: opacity 0.15s, transform 0.15s;
-    white-space: nowrap; text-align: center;
-  }
-  #toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-
-  /* ---- crosshair + floating score text ---- */
-  #crosshair {
-    position: fixed; width: 34px; height: 34px; margin: -17px 0 0 -17px;
-    pointer-events: none; z-index: 6; display: none;
-  }
-  #crosshair::before, #crosshair::after {
-    content: ""; position: absolute; background: var(--cyan);
-    box-shadow: 0 0 6px var(--cyan);
-  }
-  #crosshair::before { left: 16px; top: 0; width: 2px; height: 34px; }
-  #crosshair::after { top: 16px; left: 0; width: 34px; height: 2px; }
-  #float-layer { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
-  .float-text {
-    position: absolute; transform: translate(-50%, -50%);
-    font-size: 20px; font-weight: 800; color: var(--gold);
-    text-shadow: 0 0 10px rgba(255,201,60,0.9);
-    animation: floatUp 1.1s ease-out forwards;
-  }
-  @keyframes floatUp {
-    from { opacity: 1; margin-top: 0; }
-    to { opacity: 0; margin-top: -46px; }
-  }
-
-  /* ---- overlays ---- */
-  .overlay {
-    position: fixed; inset: 0; z-index: 10;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center; background: rgba(4, 1, 10, 0.55);
-  }
-  .game-title {
-    font-size: 64px; font-weight: 900; letter-spacing: 10px; line-height: 1;
-    background: linear-gradient(90deg, var(--cyan), #7df9ff 40%, var(--magenta));
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-    filter: drop-shadow(0 0 18px rgba(0,229,255,0.55));
-  }
-  .tagline { margin-top: 12px; font-size: 16px; letter-spacing: 4px; color: #bfefff; }
-  .rules { margin-top: 26px; font-size: 15px; line-height: 1.9; color: #d7ecf5; }
-  .rules b { color: var(--gold); }
-  .rules .key {
-    display: inline-block; border: 1px solid #4d7a8c; border-radius: 4px;
-    padding: 0 7px; margin: 0 2px; font-size: 13px; color: var(--cyan); background: rgba(0,229,255,0.08);
-  }
-  .cta { margin-top: 30px; font-size: 19px; font-weight: 800; letter-spacing: 3px; color: #fff; animation: pulse 0.9s infinite alternate; }
-  #title-best { margin-top: 14px; font-size: 14px; letter-spacing: 3px; color: var(--gold); }
-  .big-over {
-    font-size: 58px; font-weight: 900; letter-spacing: 8px; color: var(--magenta);
-    text-shadow: 0 0 24px rgba(255,77,141,0.8);
-  }
-  #final-score { font-size: 52px; font-weight: 900; letter-spacing: 4px; color: #fff; text-shadow: 0 0 18px rgba(0,229,255,0.9); margin-top: 10px; font-variant-numeric: tabular-nums; }
-  .over-sub { margin-top: 10px; font-size: 16px; letter-spacing: 3px; color: #bfefff; }
-  #best-score { margin-top: 6px; font-size: 15px; letter-spacing: 3px; color: var(--gold); }
-  .pause-title { font-size: 44px; font-weight: 900; letter-spacing: 8px; color: var(--cyan); text-shadow: 0 0 18px rgba(0,229,255,0.8); }
-  #fatal {
-    position: fixed; left: 12px; bottom: 12px; z-index: 50; color: #ff8080;
-    font: 13px monospace; background: rgba(0,0,0,0.7); padding: 6px 10px; border-radius: 4px;
-  }
+  .pop.chain { color: #ffb347; font-size: 21px; }
+  .pop.rush { color: #fff3c4; font-size: 26px; }
 </style>
 </head>
 <body>
-<canvas id="game"></canvas>
-
-<div id="hud" class="hidden">
-  <div id="topbar">
-    <div class="hud-box">
-      <div class="hud-label">LIVES</div>
-      <div id="lives"></div>
-      <div id="shields"></div>
-    </div>
-    <div class="hud-box" id="score-box">
-      <div class="hud-label">SCORE</div>
-      <div id="score">000000</div>
-      <div id="combo"></div>
-      <div id="combo-bar-wrap"><div id="combo-bar"></div></div>
-      <div id="shards-line">◆ SHARDS <span id="shards">0</span></div>
-    </div>
-    <div class="hud-box" id="wave-box">
-      <div class="hud-label">ROUND</div>
-      <div id="wave">WAVE 1</div>
-      <div id="wave-bar-wrap"><div id="wave-bar"></div></div>
-    </div>
+<canvas id="game-canvas"></canvas>
+<div id="warmth"></div>
+<div id="hud">
+  <div class="corner">
+    <div id="lives"><span class="lbl">HULL</span><span id="lives-pips"></span></div>
+    <div id="shields"></div>
   </div>
-  <div id="status"></div>
-  <div id="toast"></div>
-</div>
-
-<div id="float-layer"></div>
-<div id="crosshair"></div>
-
-<div id="title-screen" class="overlay">
-  <div class="game-title">VOID HARVEST</div>
-  <div class="tagline">BLAST ROCKS · SCOOP GOLD · CHAIN COMBOS</div>
-  <div class="rules">
-    <span class="key">W A S D</span> / <span class="key">← ↑ ↓ →</span> fly &nbsp;·&nbsp; <span class="key">MOUSE</span> aim &nbsp;·&nbsp; <span class="key">CLICK</span> / <span class="key">SPACE</span> fire<br>
-    Blast rocks, scoop the <b>gold shards</b> they drop. Chain pickups to raise your <b>combo</b>.<br>
-    Slip past a rock up close for a <b>GRAZE</b> bonus. Power cells are a gamble:<br>
-    Fly through the <b style="color:#00e5ff">gate rings</b> for <b>+50</b>.<br>
-    <b style="color:#00e5ff">MAGNET</b> costs 50 score · <b style="color:#ff8c1a">OVERDRIVE</b> doubles score, shield down · <b style="color:#39ff88">SHIELD</b> banks a free hit.<br>
-    <span class="key">P</span> pause &nbsp;·&nbsp; <span class="key">M</span> mute &nbsp;·&nbsp; <span class="key">R</span> restart after game over
+  <div id="score-box">
+    <div class="lbl">SCORE</div>
+    <div id="score">0</div>
+    <div id="combo-row"></div>
+    <div id="combo-bar"><div id="combo-fill"></div></div>
   </div>
-  <div class="cta">▶ CLICK OR PRESS ENTER TO LAUNCH</div>
-  <div id="title-best"></div>
+  <div class="corner" id="wave-box">
+    <span class="lbl">WAVE</span>
+    <div id="wave">1</div>
+    <div id="chain"></div>
+    <div id="cells"></div>
+  </div>
 </div>
-
-<div id="pause-screen" class="overlay hidden">
-  <div class="pause-title">PAUSED</div>
-  <div class="cta">PRESS P TO RESUME</div>
-</div>
-
-<div id="gameover-screen" class="overlay hidden">
-  <div class="big-over">GAME OVER</div>
-  <div class="hud-label" style="margin-top:14px">FINAL SCORE</div>
-  <div id="final-score">000000</div>
-  <div class="over-sub" id="final-wave">REACHED WAVE 1</div>
-  <div id="best-score">BEST 000000</div>
-  <div class="cta">PRESS R OR CLICK TO FLY AGAIN</div>
-</div>
-
-<div id="fatal" class="hidden"></div>
-
+<div id="banner"></div>
+<div id="popups"></div>
+<div id="hint">WASD / ARROWS fly &nbsp;·&nbsp; MOUSE aim &nbsp;·&nbsp; CLICK / SPACE fire &nbsp;·&nbsp; P pause &nbsp;·&nbsp; M mute</div>
+<div id="overlay"></div>
 <script src="vendor/three.min.js"></script>
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/game.js"></script>
 </body>
 </html>

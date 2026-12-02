@@ -1,108 +1,123 @@
-// VOID HARVEST — the HUD: score at the top, lives in a corner, the wave
-// number, and the overlays for title, pause and game over. The HUD is DOM
-// over the canvas so it stays razor sharp at any size, in the same neon
-// art as the world behind it.
+// HUD and overlays: score top centre, hull pips top left, wave top right,
+// the combo bar, chain readout, banners, floating score popups, and the
+// title / pause / game-over panels.
 export class Hud {
   constructor() {
     this.scoreEl = document.getElementById('score');
-    this.comboEl = document.getElementById('combo');
-    this.comboBarEl = document.getElementById('combo-bar');
-    this.shardsEl = document.getElementById('shards');
-    this.livesEl = document.getElementById('lives');
+    this.pipsEl = document.getElementById('lives-pips');
     this.shieldsEl = document.getElementById('shields');
     this.waveEl = document.getElementById('wave');
-    this.waveBarEl = document.getElementById('wave-bar');
-    this.statusEl = document.getElementById('status');
-    this.titleEl = document.getElementById('title-screen');
-    this.pauseEl = document.getElementById('pause-screen');
-    this.overEl = document.getElementById('gameover-screen');
-    this.finalScoreEl = document.getElementById('final-score');
-    this.finalWaveEl = document.getElementById('final-wave');
-    this.bestScoreEl = document.getElementById('best-score');
-    this.titleBestEl = document.getElementById('title-best');
-    this.toastEl = document.getElementById('toast');
-    this.hudEl = document.getElementById('hud');
-    this.toastTimer = null;
+    this.comboRow = document.getElementById('combo-row');
+    this.comboFill = document.getElementById('combo-fill');
+    this.chainEl = document.getElementById('chain');
+    this.cellsEl = document.getElementById('cells');
+    this.bannerEl = document.getElementById('banner');
+    this.overlayEl = document.getElementById('overlay');
+    this.popupsEl = document.getElementById('popups');
+    this._bannerTimer = null;
   }
 
-  setScore(score) {
-    this.scoreEl.textContent = String(score).padStart(6, '0');
+  setScore(v) { this.scoreEl.textContent = String(Math.floor(v)); }
+  setWave(n) { this.waveEl.textContent = String(n); }
+
+  setLives(n) {
+    let pips = '';
+    for (let i = 0; i < 3; i++) pips += i < n ? '▲' : '<span style="opacity:0.25">▲</span>';
+    this.pipsEl.innerHTML = pips;
   }
 
-  setCombo(mult, combo, frac) {
+  setShields(n, overdrive) {
+    this.shieldsEl.textContent = overdrive ? 'OVERDRIVE — NO SHIELD' : (n > 0 ? '◆ SHIELD x' + n : '');
+  }
+
+  setCombo(combo, mult, frac) {
     if (combo >= 2) {
-      this.comboEl.textContent = `COMBO ×${mult.toFixed(1)} — ${combo} CHAIN`;
-      this.comboEl.classList.add('hot');
-      this.comboBarEl.style.width = `${Math.round((frac || 0) * 100)}%`;
+      this.comboRow.textContent = 'COMBO x' + mult.toFixed(1) + '  ·  ' + combo + ' shards';
+      this.comboFill.style.width = Math.round(frac * 100) + '%';
     } else {
-      this.comboEl.textContent = '';
-      this.comboEl.classList.remove('hot');
-      this.comboBarEl.style.width = '0%';
+      this.comboRow.textContent = '';
+      this.comboFill.style.width = '0%';
     }
   }
 
-  setShards(n) {
-    this.shardsEl.textContent = String(n);
+  setChain(count, mult, active) {
+    this.chainEl.textContent = active && count >= 2 ? '⛓ CHAIN x' + mult.toFixed(1) + '  (' + count + ' links)' : '';
   }
 
-  setLives(lives) {
-    let html = '';
-    for (let i = 0; i < lives; i++) html += '<span class="ship-icon">▲</span>';
-    for (let i = lives; i < 3; i++) html += '<span class="ship-icon lost">▲</span>';
-    this.livesEl.innerHTML = html;
+  setCells(magnetT, overdriveT) {
+    const parts = [];
+    if (magnetT > 0) parts.push('🧲 MAGNET ' + Math.ceil(magnetT) + 's');
+    if (overdriveT > 0) parts.push('⚡ OVERDRIVE ' + Math.ceil(overdriveT) + 's');
+    this.cellsEl.textContent = parts.join('   ');
   }
 
-  setShields(shields) {
-    let html = '';
-    for (let i = 0; i < shields; i++) html += '<span class="shield-pip">⬢</span>';
-    this.shieldsEl.innerHTML = html;
+  banner(main, sub, ms) {
+    this.bannerEl.innerHTML = main + (sub ? '<span class="sub">' + sub + '</span>' : '');
+    this.bannerEl.style.opacity = '1';
+    if (this._bannerTimer) clearTimeout(this._bannerTimer);
+    this._bannerTimer = setTimeout(() => { this.bannerEl.style.opacity = '0'; }, ms || 1800);
   }
 
-  setWave(wave, progress) {
-    this.waveEl.textContent = `WAVE ${wave}`;
-    this.waveBarEl.style.width = `${Math.round(progress * 100)}%`;
+  hideBanner() {
+    if (this._bannerTimer) clearTimeout(this._bannerTimer);
+    this.bannerEl.style.opacity = '0';
   }
 
-  setStatus(text, kind) {
-    if (!text) {
-      this.statusEl.textContent = '';
-      this.statusEl.className = '';
-      return;
-    }
-    this.statusEl.textContent = text;
-    this.statusEl.className = kind || '';
-  }
-
-  toast(text) {
-    this.toastEl.textContent = text;
-    this.toastEl.classList.add('show');
-    clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => this.toastEl.classList.remove('show'), 1400);
+  popup(worldX, worldY, text, kind, project) {
+    const p = project(worldX, worldY);
+    if (!p) return;
+    const el = document.createElement('div');
+    el.className = 'pop' + (kind ? ' ' + kind : '');
+    el.textContent = text;
+    el.style.left = p.x + 'px';
+    el.style.top = p.y + 'px';
+    this.popupsEl.appendChild(el);
+    const start = performance.now();
+    const tick = () => {
+      const t = (performance.now() - start) / 1000;
+      if (t > 0.9) { el.remove(); return; }
+      el.style.top = (p.y - t * 46) + 'px';
+      el.style.opacity = String(1 - t / 0.9);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   }
 
   showTitle(best) {
-    this.titleEl.classList.remove('hidden');
-    this.pauseEl.classList.add('hidden');
-    this.overEl.classList.add('hidden');
-    this.hudEl.classList.add('hidden');
-    this.titleBestEl.textContent = best > 0 ? `BEST ${String(best).padStart(6, '0')}` : 'FIRST FLIGHT — GOOD HUNTING';
+    this.overlayEl.innerHTML =
+      '<div class="panel">' +
+      '<h1>VOID HARVEST</h1>' +
+      '<h2>GOLD RUSH</h2>' +
+      '<div class="tag">The belt is alive. Blast the veined rocks, follow the gold links,<br>' +
+      'finish a whole constellation for a <b>GOLD RUSH</b> — and scoop every shard<br>' +
+      'before the chain goes cold.</div>' +
+      (best > 0 ? '<div class="big">BEST ' + best + '</div>' : '') +
+      '<div class="cta">CLICK OR PRESS ENTER TO LAUNCH</div>' +
+      '<div class="keys">WASD / ARROWS — fly &nbsp;·&nbsp; MOUSE — aim &nbsp;·&nbsp; CLICK / SPACE — fire<br>' +
+      'Chain linked rocks for x5 · Dodge the rocks, chase the gold · P pause · M mute</div>' +
+      '</div>';
   }
 
-  showGame() {
-    this.titleEl.classList.add('hidden');
-    this.pauseEl.classList.add('hidden');
-    this.overEl.classList.add('hidden');
-    this.hudEl.classList.remove('hidden');
+  showPause() {
+    this.overlayEl.innerHTML =
+      '<div class="panel"><h1 style="font-size:40px">PAUSED</h1>' +
+      '<div class="cta">PRESS P TO FLY AGAIN</div></div>';
   }
 
-  showPause(on) {
-    this.pauseEl.classList.toggle('hidden', !on);
+  showGameOver(score, wave, bestChain, maxCombo, best, isBest) {
+    this.overlayEl.innerHTML =
+      '<div class="panel">' +
+      '<h1 style="font-size:44px">GAME OVER</h1>' +
+      '<div class="dead">THE BELT CLAIMS ANOTHER HARVESTER</div>' +
+      '<div class="big">FINAL SCORE &nbsp;' + score + '</div>' +
+      '<div class="tag">Wave reached: <b>' + wave + '</b> &nbsp;·&nbsp; Best chain: <b>' + bestChain + ' links</b> &nbsp;·&nbsp; Max combo: <b>x' + maxCombo.toFixed(1) + '</b><br>' +
+      (isBest ? '★ NEW BEST SCORE ★<br>' : '') +
+      'Best score: <b>' + best + '</b></div>' +
+      '<div class="cta">PRESS R OR CLICK TO FLY AGAIN</div>' +
+      '</div>';
   }
 
-  showGameOver(score, wave, best) {
-    this.overEl.classList.remove('hidden');
-    this.finalScoreEl.textContent = String(score).padStart(6, '0');
-    this.finalWaveEl.textContent = `REACHED WAVE ${wave}`;
-    this.bestScoreEl.textContent = `BEST ${String(best).padStart(6, '0')}`;
+  hideOverlay() {
+    this.overlayEl.innerHTML = '';
   }
 }

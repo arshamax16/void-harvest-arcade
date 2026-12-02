@@ -5,11 +5,13 @@
 [![reward](https://make.fun/badge/best-arcade-game-20261201-2000/arshamax16/void-harvest-arcade/reward.svg)](https://make.fun/bounty/best-arcade-game-20261201-2000)
 
 An original 3D arcade game built for the make.fun **"Make the best arcade game"** bounty
-(`best-arcade-game-20261201-2000`). Fly a harvester ship through a neon asteroid belt:
-blast rocks, scoop the gold shards they drop, chain pickups into a combo, and graze
-rocks up close for bonus points. Power cells are a gamble — Magnet costs score to take,
-Overdrive doubles your score but drops your shield, Shield banks a free hit. Three
-lives, escalating waves, hunter drones from wave 2.
+(`best-arcade-game-20261201-2000`). Fly a harvester ship through a living gold-rush
+asteroid belt: blast veined rocks, follow the gold links that join them into
+constellations, finish a whole constellation for a GOLD RUSH bonus, and scoop the
+gold shards before the chain goes cold. Shard pickups build a combo multiplier;
+power cells are a gamble — Magnet pulls shards in, Overdrive doubles your score
+but drops your shield, Shield banks a free hit. Three lives, escalating waves,
+hunter drones from wave 2.
 
 ## Play
 
@@ -26,15 +28,15 @@ node serve.ts   # serves game/ at http://localhost:8080
 ## Layout
 
 - `game/index.html` — page + HUD (score top centre, lives top left, wave top right)
-- `game/src/main.js` — boot, loop, state machine, collisions, scoring
-- `game/src/world.js` — renderer, camera rig, stars, grid floor, gate rings
+- `game/src/game.js` — boot, loop, state machine, collisions, chain scoring
+- `game/src/stage.js` — renderer, camera rig, gold-rush lighting, stars, dust, shafts
 - `game/src/ship.js` — the harvester ship and its flight feel
-- `game/src/asteroids.js` — tumbling rocks that split when shot
+- `game/src/rocks.js` — veined asteroids, constellations, fracture, link lines
+- `game/src/shards.js` — gold shards and power cells (magnet / overdrive / shield)
+- `game/src/bolts.js` — the blaster bolt pool
+- `game/src/sparks.js` — pooled explosion sparks and shockwave rings
 - `game/src/drones.js` — hunter drones from wave 2
-- `game/src/bullets.js` — the blaster bolt pool
-- `game/src/shards.js` — shards and power cells (magnet / overdrive / shield)
-- `game/src/particles.js` — pooled explosion and spark effects
-- `game/src/waves.js` — the wave director
+- `game/src/director.js` — the wave director
 - `game/src/hud.js` — HUD and overlays
 - `game/src/audio.js` — synthesized WebAudio sound, no audio files
 - `game/src/config.js` — every tuning number in one place

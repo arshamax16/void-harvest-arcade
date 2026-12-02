@@ -1,132 +1,138 @@
-// VOID HARVEST — the player's harvester ship: built from primitives, a
-// dart nose, swept wings and a cyan engine glow. Movement is acceleration
-// based with banking, so it feels weighty but answers in the same frame.
-import { CONFIG } from './config.js';
-import { makeGlowTexture } from './world.js';
-
+// The harvester ship: a gold-trimmed dart with a glowing engine, a
+// cockpit dome and twin side scoops. Flies on thrust with drag, faces the
+// mouse aim, and banks into its turns.
 export class Ship {
   constructor(scene) {
     this.group = new THREE.Group();
-    const hullMat = new THREE.MeshStandardMaterial({ color: 0x2b3a55, metalness: 0.75, roughness: 0.35, flatShading: true });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x00b8d4, emissiveIntensity: 1.6, metalness: 0.4, roughness: 0.4 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.6, roughness: 0.5, flatShading: true });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xd8a020, metalness: 0.85, roughness: 0.3, emissive: 0x332200, emissiveIntensity: 0.5 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2b2118, metalness: 0.7, roughness: 0.45 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x7fe7ff, metalness: 0.2, roughness: 0.1, emissive: 0x2a7a99, emissiveIntensity: 0.9 });
 
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.7, 6), hullMat);
-    nose.rotation.x = -Math.PI / 2;
-    nose.position.z = -0.9;
+    // Hull: a flattened cone pointing +X, the nose.
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.9, 6), gold);
+    nose.rotation.z = -Math.PI / 2;
+    nose.rotation.x = Math.PI / 6;
+    nose.position.x = 0.9;
+    nose.scale.y = 0.55;
     this.group.add(nose);
-
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.34, 1.5), hullMat);
-    body.position.z = 0.15;
+    // Body block.
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 0.9), dark);
+    body.position.x = -0.35;
     this.group.add(body);
+    // Cockpit dome.
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 8), glass);
+    dome.scale.set(1.2, 0.8, 0.9);
+    dome.position.set(0.25, 0.28, 0);
+    this.group.add(dome);
+    // Swept wings with gold tips.
+    const wingGeo = new THREE.BoxGeometry(0.9, 0.12, 1.5);
+    const wingL = new THREE.Mesh(wingGeo, dark);
+    wingL.position.set(-0.75, 0, 0.95);
+    wingL.rotation.y = 0.5;
+    this.group.add(wingL);
+    const wingR = new THREE.Mesh(wingGeo, dark);
+    wingR.position.set(-0.75, 0, -0.95);
+    wingR.rotation.y = -0.5;
+    this.group.add(wingR);
+    const tipGeo = new THREE.BoxGeometry(0.22, 0.14, 0.3);
+    const tipL = new THREE.Mesh(tipGeo, gold);
+    tipL.position.set(-1.15, 0, 1.35);
+    this.group.add(tipL);
+    const tipR = new THREE.Mesh(tipGeo, gold);
+    tipR.position.set(-1.15, 0, -1.35);
+    this.group.add(tipR);
+    // Twin scoop prongs at the nose (the harvester mouth).
+    const prongGeo = new THREE.BoxGeometry(0.9, 0.1, 0.12);
+    const prongL = new THREE.Mesh(prongGeo, gold);
+    prongL.position.set(1.55, 0, 0.55);
+    this.group.add(prongL);
+    const prongR = new THREE.Mesh(prongGeo, gold);
+    prongR.position.set(1.55, 0, -0.55);
+    this.group.add(prongR);
 
-    const cockpit = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), trimMat);
-    cockpit.scale.set(1, 0.55, 1.6);
-    cockpit.position.set(0, 0.24, -0.15);
-    this.group.add(cockpit);
+    // Engine flame: additive cone that stretches with thrust.
+    const flameMat = new THREE.MeshBasicMaterial({ color: 0xffb020, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.flame = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.4, 8), flameMat);
+    this.flame.rotation.z = Math.PI / 2;
+    this.flame.position.x = -1.5;
+    this.group.add(this.flame);
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.9, 8), coreMat);
+    this.flameCore.rotation.z = Math.PI / 2;
+    this.flameCore.position.x = -1.35;
+    this.group.add(this.flameCore);
 
-    const wingGeo = new THREE.BoxGeometry(1.5, 0.09, 0.85);
-    for (const side of [-1, 1]) {
-      const wing = new THREE.Mesh(wingGeo, darkMat);
-      wing.position.set(side * 1.05, -0.05, 0.55);
-      wing.rotation.z = side * -0.16;
-      this.group.add(wing);
-      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.8), trimMat);
-      tip.position.set(side * 1.82, -0.17, 0.55);
-      this.group.add(tip);
-    }
+    // Shield bubble, hidden until a shield is banked. Kept faint so the
+    // ship always reads through it.
+    const bubbleMat = new THREE.MeshBasicMaterial({ color: 0x7fe7ff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    this.bubble = new THREE.Mesh(new THREE.SphereGeometry(1.7, 18, 12), bubbleMat);
+    this.bubble.visible = false;
+    this.group.add(this.bubble);
 
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.62, 0.7), darkMat);
-    fin.position.set(0, 0.32, 0.62);
-    this.group.add(fin);
-
-    const glowTex = makeGlowTexture('rgba(255,255,255,0.95)', 'rgba(255,255,255,0.2)');
-    const glowMat = new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-    this.engineGlow = new THREE.Sprite(glowMat);
-    this.engineGlow.scale.set(1.5, 1.5, 1);
-    this.engineGlow.position.set(0, 0, 1.15);
-    this.group.add(this.engineGlow);
-
-    this.shieldMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(1.5, 20, 14),
-      new THREE.MeshBasicMaterial({ color: 0x39ff88, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
-    );
-    this.shieldMesh.visible = false;
-    this.group.add(this.shieldMesh);
-
-    this.group.position.set(0, 0, CONFIG.shipZ);
-    this.group.scale.setScalar(1.25);
     scene.add(this.group);
-
-    this.x = 0;
-    this.y = 0;
-    this.vx = 0;
-    this.vy = 0;
-    this.bank = 0;
-    this.invulnerableUntil = 0;
-    this.blink = 0;
-    this.alive = true;
+    // The ship is the hero: scale it up so it reads at a glance.
+    this.group.scale.setScalar(1.3);
+    this.x = 0; this.y = 0;
+    this.vx = 0; this.vy = 0;
+    this.angle = 0;
+    this.thrusting = false;
+    this.invuln = 0;
+    this._blink = 0;
   }
 
   reset() {
-    this.x = 0;
-    this.y = 0;
-    this.vx = 0;
-    this.vy = 0;
-    this.bank = 0;
-    this.alive = true;
-    this.group.visible = true;
-    this.group.position.set(0, 0, CONFIG.shipZ);
+    this.x = 0; this.y = 0; this.vx = 0; this.vy = 0;
+    this.angle = 0; this.invuln = 0;
   }
 
-  hide() {
-    this.alive = false;
-    this.group.visible = false;
+  setShield(on) {
+    this.bubble.visible = on;
   }
 
-  grantInvulnerability(seconds, now) {
-    this.invulnerableUntil = now + seconds;
-  }
-
-  isInvulnerable(now) {
-    return now < this.invulnerableUntil;
-  }
-
-  // axis: {x, y} from the input tracker, dt seconds, now seconds.
-  update(axis, dt, now, overdrive) {
-    const ax = axis.x * CONFIG.shipAccel;
-    const ay = axis.y * CONFIG.shipAccel;
-    this.vx += ax * dt;
-    this.vy += ay * dt;
-    const damp = Math.exp(-dt * 7.5);
-    if (axis.x === 0) this.vx *= damp;
-    if (axis.y === 0) this.vy *= damp;
-    const sp = CONFIG.shipSpeed;
-    this.vx = Math.max(-sp, Math.min(sp, this.vx));
-    this.vy = Math.max(-sp, Math.min(sp, this.vy));
-    this.x = Math.max(-CONFIG.arenaHalfWidth, Math.min(CONFIG.arenaHalfWidth, this.x + this.vx * dt));
-    this.y = Math.max(-CONFIG.arenaHalfHeight, Math.min(CONFIG.arenaHalfHeight, this.y + this.vy * dt));
-    if (this.x <= -CONFIG.arenaHalfWidth || this.x >= CONFIG.arenaHalfWidth) this.vx = 0;
-    if (this.y <= -CONFIG.arenaHalfHeight || this.y >= CONFIG.arenaHalfHeight) this.vy = 0;
-
-    this.group.position.set(this.x, this.y, CONFIG.shipZ);
-    const targetBank = -this.vx * 0.028;
-    this.bank += (targetBank - this.bank) * Math.min(1, dt * 10);
-    this.group.rotation.z = this.bank;
-    this.group.rotation.x = -this.vy * 0.012;
-    const flicker = 1.25 + Math.sin(now * 31) * 0.2 + (overdrive ? 0.5 : 0);
-    this.engineGlow.scale.set(flicker, flicker, 1);
-    this.engineGlow.material.color.setHex(overdrive ? 0xff8c1a : 0x00e5ff);
-
-    if (this.isInvulnerable(now)) {
-      this.blink += dt;
-      this.group.visible = Math.floor(this.blink * 12) % 2 === 0;
-    } else {
-      this.group.visible = this.alive;
+  update(dt, input, aimX, aimY, cfg, bounds) {
+    const ax = input.thrustX, ay = input.thrustY;
+    this.thrusting = ax !== 0 || ay !== 0;
+    if (this.thrusting) {
+      const len = Math.hypot(ax, ay) || 1;
+      this.vx += (ax / len) * cfg.accel * dt;
+      this.vy += (ay / len) * cfg.accel * dt;
     }
-  }
-
-  setShieldVisible(on) {
-    this.shieldMesh.visible = on;
+    const drag = Math.pow(cfg.drag, dt * 60);
+    this.vx *= drag; this.vy *= drag;
+    const speed = Math.hypot(this.vx, this.vy);
+    if (speed > cfg.maxSpeed) {
+      this.vx = (this.vx / speed) * cfg.maxSpeed;
+      this.vy = (this.vy / speed) * cfg.maxSpeed;
+    }
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+    // Soft arena bounds: bounce back in.
+    if (this.x > bounds.x) { this.x = bounds.x; this.vx = -Math.abs(this.vx) * 0.5; }
+    if (this.x < -bounds.x) { this.x = -bounds.x; this.vx = Math.abs(this.vx) * 0.5; }
+    if (this.y > bounds.y) { this.y = bounds.y; this.vy = -Math.abs(this.vy) * 0.5; }
+    if (this.y < -bounds.y) { this.y = -bounds.y; this.vy = Math.abs(this.vy) * 0.5; }
+    // Face the aim point; bank into lateral motion.
+    const target = Math.atan2(aimY - this.y, aimX - this.x);
+    let diff = target - this.angle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    this.angle += diff * Math.min(1, dt * 14);
+    const bank = Math.max(-0.5, Math.min(0.5, (this.vx * Math.sin(this.angle) - this.vy * Math.cos(this.angle)) * 0.03));
+    this.group.position.set(this.x, this.y, 0);
+    this.group.rotation.set(0, 0, this.angle);
+    this.group.rotation.x = bank;
+    // Flame stretches with thrust, flickers.
+    const flameLen = this.thrusting ? 1.0 + Math.random() * 0.35 : 0.35;
+    this.flame.scale.set(flameLen, 1, 1);
+    this.flameCore.scale.set(flameLen * 0.8, 1, 1);
+    this.flame.material.opacity = this.thrusting ? 0.85 : 0.3;
+    // Invulnerability blink.
+    if (this.invuln > 0) {
+      this.invuln -= dt;
+      this._blink += dt;
+      this.group.visible = Math.floor(this._blink * 14) % 2 === 0;
+    } else {
+      this.group.visible = true;
+    }
   }
 }
