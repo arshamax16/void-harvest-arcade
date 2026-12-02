@@ -45,6 +45,7 @@ const G = {
   fireTimer: 0,
   waveTimer: 0,
   deathReason: '',
+  overAt: 0, // performance.now() when the game-over panel appeared
   best: 0,
   rushFlash: 0,
 };
@@ -86,7 +87,7 @@ function resetRun() {
   ship.reset();
   G.score = 0;
   G.lives = CFG.lives;
-  G.shields = 0;
+  G.shields = CFG.ship.startShields;
   G.wave = 1;
   G.combo = 0;
   G.comboTimer = 0;
@@ -98,11 +99,11 @@ function resetRun() {
   G.overdriveT = 0;
   G.fireTimer = 0;
   G.deathReason = '';
-  ship.setShield(false);
+  ship.setShield(G.shields > 0);
   hud.setScore(0);
   hud.setWave(1);
   hud.setLives(G.lives);
-  hud.setShields(0, false);
+  hud.setShields(G.shields, false);
   hud.setCombo(0, 1, 0);
   hud.setChain(0, 1, false);
   hud.setCells(0, 0);
@@ -114,17 +115,31 @@ function startGame() {
   G.state = 'playing';
   hud.hideOverlay();
   director.startWave(1, ship.x, ship.y);
+  // Spawn protection: the fresh belt cannot kill before the player reacts.
+  ship.invuln = CFG.ship.spawnProtection;
   hud.banner('WAVE 1', 'Follow the gold links — finish a constellation', 2200);
   sfx.wave();
 }
 
 function gameOver(reason) {
   G.state = 'over';
+  G.overAt = performance.now();
+  // A Space key held down through the death must not restart the game:
+  // only a fresh Space press (after a keyup) counts, and only once the
+  // restart guard has elapsed. See the keydown/keyup handlers below.
+  spaceUpSinceOver = false;
   G.deathReason = reason;
   const isBest = G.score > G.best;
   if (isBest) { G.best = G.score; saveBest(); }
   sfx.over();
   hud.showGameOver(G.score, G.wave, G.bestChain, G.maxCombo, G.best, isBest);
+}
+
+// Invulnerability after a hit: longer on waves 1-2 (2.8 s, the gentle
+// early game), the plain CFG value (2.0 s) from wave 3 on, so the late
+// game is exactly as hard as before.
+function hitInvuln() {
+  return CFG.ship.invulnTime * (G.wave <= 2 ? 1.4 : 1);
 }
 
 function loseLife(reason, x, y) {
@@ -133,7 +148,7 @@ function loseLife(reason, x, y) {
     G.shields--;
     ship.setShield(G.shields > 0);
     hud.setShields(G.shields, G.overdriveT > 0);
-    ship.invuln = CFG.ship.invulnTime;
+    ship.invuln = hitInvuln();
     sparks.burst(x, y, 26, 0x7fe7ff, 10);
     sparks.ring(x, y, 5, 0x7fe7ff);
     stage.addShake(0.5);
@@ -143,7 +158,7 @@ function loseLife(reason, x, y) {
   }
   G.lives--;
   hud.setLives(G.lives);
-  ship.invuln = CFG.ship.invulnTime;
+  ship.invuln = hitInvuln();
   sparks.burst(x, y, 40, 0xff5c1f, 12);
   sparks.ring(x, y, 7, 0xff8a5c);
   stage.addShake(1.0);
@@ -358,6 +373,8 @@ function updatePlaying(dt) {
     hud.banner('WAVE ' + G.wave, 'Wave bonus +' + Math.round(bonus * scoreMult()), 2000);
     sfx.wave();
     director.startWave(G.wave, ship.x, ship.y);
+    // Spawn protection on every wave start, same as at run start.
+    ship.invuln = CFG.ship.spawnProtection;
   }
 
   // Pause.
@@ -393,16 +410,25 @@ function loop(now) {
   input.endFrame();
 }
 
-// Title-screen input: Enter / click launches.
+// Game-over restart guard: the panel must stay visible and readable for at
+// least CFG.overRestartGuardMs, even while Space is held down. R / Enter /
+// click may restart once the guard has elapsed; Space additionally needs a
+// fresh press (a keyup since game over), so mashing Space through the death
+// can never skip the panel unread. Title-screen start is unaffected.
+let spaceUpSinceOver = true;
 window.addEventListener('keydown', (e) => {
   if (G.state === 'title' && (e.code === 'Enter' || e.code === 'Space')) startGame();
-  else if (G.state === 'over' && (e.code === 'KeyR' || e.code === 'Enter' || e.code === 'Space')) startGame();
+  else if (G.state === 'over' && performance.now() - G.overAt >= CFG.overRestartGuardMs
+    && (e.code === 'KeyR' || e.code === 'Enter' || (e.code === 'Space' && spaceUpSinceOver))) startGame();
   else if (G.state === 'paused' && e.code === 'KeyP') { G.state = 'playing'; hud.hideOverlay(); }
   else if (G.state === 'paused' && e.code === 'KeyR') startGame();
 });
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'Space') spaceUpSinceOver = true;
+});
 window.addEventListener('mousedown', () => {
   if (G.state === 'title') startGame();
-  else if (G.state === 'over') startGame();
+  else if (G.state === 'over' && performance.now() - G.overAt >= CFG.overRestartGuardMs) startGame();
   else if (G.state === 'playing') sfx.ensure();
 });
 

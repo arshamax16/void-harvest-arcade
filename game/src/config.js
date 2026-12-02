@@ -6,6 +6,11 @@ export const CFG = {
   ship: {
     accel: 34, drag: 0.92, maxSpeed: 17, radius: 1.0,
     fireRate: 0.14, invulnTime: 2.0,
+    // First-hit forgiveness: every run starts with one shield banked.
+    startShields: 1,
+    // Brief spawn protection at run start and on each wave start, so a
+    // fresh belt never kills the ship before the player can react.
+    spawnProtection: 2.5,
   },
   bolt: { speed: 42, life: 1.1, radius: 0.55 },
   rock: {
@@ -30,10 +35,17 @@ export const CFG = {
     magnetTime: 12, overdriveTime: 10,
   },
   lives: 3,
-  // Waves: constellations per wave and drones per wave.
+  // Game-over restart guard: the panel must stay readable for at least
+  // this long even while Space is held down (see game.js gameOver()).
+  overRestartGuardMs: 1000,
+  // Waves: constellations per wave and drones per wave. The rock-speed
+  // ramp is gentler on waves 1-2 only (0.80 / 0.95 vs 1.08 / 1.16) and is
+  // byte-identical to the old ramp from wave 3 on (1.24, 1.32, ...), so
+  // waves 4+ are exactly as hard as before. All early gentleness lives
+  // in the shield, spawn protection and early invulnerability instead.
   waves: (n) => ({
     constellations: Math.min(2 + n, 7),
     drones: n < 2 ? 0 : Math.min(n - 1, 5),
-    rockSpeed: 1 + n * 0.08,
+    rockSpeed: n < 3 ? 0.65 + n * 0.15 : 1 + n * 0.08,
   }),
 };
